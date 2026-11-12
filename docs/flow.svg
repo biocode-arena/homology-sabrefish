@@ -110,7 +110,7 @@
 <text x="28" y="1465.04" font-size="14" fill="#202c3a" font-weight="600">Filter and write ranked hits</text>
 <text x="28" y="1485.32" font-size="12" fill="#56657a">Write query, target, E-value and normalized score in descending score</text>
 <text x="28" y="1500.32" font-size="12" fill="#56657a">order; require E ≤ 10.</text>
-<text x="28" y="1514.96" font-size="11" fill="#56657a">Drops: hits with e-value above 10</text>
+<text x="28" y="1514.96" font-size="11" fill="#56657a">Drops: hits with E-value above 10</text>
 </g>
 <g data-input="queries">
 <rect x="16" y="64" width="218" height="48" fill="#edf2f3" rx="6"/>
