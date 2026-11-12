@@ -455,7 +455,7 @@
     {
       "id": "align",
       "title": "Align candidate pairs",
-      "detail": "Full Smith–Waterman scoring: BLOSUM45, gap cost 13 + 2(k−1); retry byte saturation at 16 bits.",
+      "detail": "Full Smith–Waterman: BLOSUM45, gaps of length k cost 13 + 2(k−1); retry byte saturation at 16 bits.",
       "methods": [
         "gapped_alignment/matrix_dp/full_matrix_dp",
         "scoring_system/substitution_scoring/matrix_with_affine_gaps"
@@ -530,7 +530,7 @@
         "statistics/finite_size_correction/effective_length_correction"
       ],
       "condition": null,
-      "drops": "hits above cutoff or below top-k",
+      "drops": "hits above cutoff or rank limit",
       "reads": [],
       "evidence": [
         {

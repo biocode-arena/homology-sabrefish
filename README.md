@@ -22,13 +22,12 @@ Rank 6 of 26 in the homology Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How Sabrefish works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot. ◆ step uses a method outside the reference library (figure 2).*
 
-Sabrefish counts a memory-mapped FASTA database and selects a spaced-seed family using estimated random-hit counts.
-It indexes query seed words from a ten-group alphabet, suppresses low-complexity seed starts, and scans database chunks in parallel.
-Diagonal grouping and ungapped X-drop filtering nominate pairs for striped SIMD local alignment, using BLOSUM45 with gap parameters 13/2 by default; an ungapped-score heuristic can skip alignments once the hit list fills.
-Shuffled alignments estimate statistical parameters when sufficient samples are available.
-Up to two default profile rounds use traceback alignments, position-based sequence weights and matrix-derived pseudocounts to rescore only retained targets.
-Saturated profile scores are set to 250.
-Default output contains at most 4,000 hits per query with estimated E-values no greater than 10, reporting query and target identifiers and length-normalized scores labelled as bit scores, sorted by descending score.
+- Indexes ten-group spaced seeds selected by estimated random-hit counts, omitting low-complexity starts
+- Filters candidates by diagonal grouping and ungapped X-drop
+- Scores with striped SIMD local alignment using BLOSUM45 and gap parameters 13/2 by default
+- Estimates statistical parameters from shuffled alignments when sufficient samples are available
+- Rescores only retained targets in up to two default profile rounds, setting saturated profile scores to 250
+- Reports at most 4,000 hits per query with estimated E at most 10 and length-normalized scores labelled as bit scores
 
 ## Design compared with established tools
 

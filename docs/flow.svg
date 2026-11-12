@@ -71,8 +71,8 @@
 <rect x="16" y="829" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
 <text x="28" y="848.96" font-size="11" fill="#56657a" font-weight="600">Gapped alignment · Scoring system</text>
 <text x="28" y="871.04" font-size="14" fill="#202c3a" font-weight="600">Align candidate pairs</text>
-<text x="28" y="891.32" font-size="12" fill="#56657a">Full Smith–Waterman scoring: BLOSUM45, gap cost 13 + 2(k−1);</text>
-<text x="28" y="906.32" font-size="12" fill="#56657a">retry byte saturation at 16 bits.</text>
+<text x="28" y="891.32" font-size="12" fill="#56657a">Full Smith–Waterman: BLOSUM45, gaps of length k cost 13 +</text>
+<text x="28" y="906.32" font-size="12" fill="#56657a">2(k−1); retry byte saturation at 16 bits.</text>
 </g>
 <g data-stage="retain">
 <rect x="16" y="942" width="448" height="107" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
@@ -80,7 +80,7 @@
 <text x="28" y="984.04" font-size="14" fill="#202c3a" font-weight="600">Adjust lengths and retain hits</text>
 <text x="28" y="1004.32" font-size="12" fill="#56657a">Use effective lengths to rank scores and compute E-values; retain up</text>
 <text x="28" y="1019.32" font-size="12" fill="#56657a">to 4,000 hits per query at E ≤ 1,000.</text>
-<text x="28" y="1033.96" font-size="11" fill="#56657a">Drops: hits above cutoff or below top-k</text>
+<text x="28" y="1033.96" font-size="11" fill="#56657a">Drops: hits above cutoff or rank limit</text>
 </g>
 <g data-stage="profile">
 <rect x="16" y="1097" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
