@@ -1,0 +1,26 @@
+{
+  "flow_has_accent_key": true,
+  "flow_stage_count": 12,
+  "flow_stage_titles": [
+    "Encode query residues",
+    "Mask low-complexity starts",
+    "Index query seed positions",
+    "Fit the null score model",
+    "Match target seed fingerprints",
+    "Extend seeds without gaps",
+    "Align candidate pairs",
+    "Adjust lengths and retain hits",
+    "Build a position score matrix",
+    "Refit the profile null model",
+    "Rescore retained targets",
+    "Filter and write ranked hits"
+  ],
+  "tool": "Sabrefish",
+  "category": "homology",
+  "ontology_task": "homology",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 30,
+  "tool_method_count": 11,
+  "ontology_outside_count": 3,
+  "ontology_alt": "Sabrefish ranks 6 of 26 in homology (Combined 22.8, SOTA baseline 21.9). It uses 11 ontology methods; 3 are outside the reference library (3 published in field)."
+}

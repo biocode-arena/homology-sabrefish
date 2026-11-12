@@ -1,0 +1,945 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "Sabrefish",
+  "category": "homology",
+  "source": {
+    "files": [
+      "build.sh",
+      "run.sh",
+      "src/main.cpp"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "queries",
+      "label": "Query proteins",
+      "format": "FASTA",
+      "read": true
+    },
+    {
+      "id": "database",
+      "label": "Targets",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "hits",
+      "label": "Ranked hits",
+      "format": "TSV: four columns"
+    }
+  ],
+  "stages": [
+    {
+      "id": "encode",
+      "title": "Encode query residues",
+      "detail": "Keep 20 amino acids plus X for scoring; map seeds to ten residue classes plus X.",
+      "methods": [
+        "sequence_representation/alphabet/full_amino_acid_alphabet",
+        "sequence_representation/alphabet/reduced_amino_acid_alphabet"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "queries"
+      ],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            91,
+            91
+          ],
+          "snippet": "for (int i = 0; i < 256; ++i) AACODE[i] = 20;  // X"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            102,
+            102
+          ],
+          "snippet": "const char* g10[] = {\"LVIM\",\"C\",\"A\",\"G\",\"ST\",\"P\",\"FYW\",\"EDNQ\",\"KR\",\"H\"};"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            235,
+            235
+          ],
+          "snippet": "q.res.push_back(AACODE[(unsigned char)c]);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            243,
+            243
+          ],
+          "snippet": "for (size_t i = 0; i < q.res.size(); ++i) q.red[i] = RED[q.res[i]];"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1328,
+            1328
+          ],
+          "snippet": "load_queries(qpath, QS);"
+        }
+      ]
+    },
+    {
+      "id": "mask",
+      "title": "Mask low-complexity starts",
+      "detail": "Mark reduced query windows of 14 residues with entropy below 1.05 nats; suppress seed starts.",
+      "methods": [
+        "sequence_representation/low_complexity_masking/window_complexity_masking"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            264,
+            264
+          ],
+          "snippet": "for (int k = 0; k < 16; ++k) if (cnt[k]) h -= cnt[k] * (log((double)cnt[k]) - lw);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            266,
+            266
+          ],
+          "snippet": "if (h < minent) { for (int j = 0; j < win; ++j) out[i + j] = 1; }"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            304,
+            304
+          ],
+          "snippet": "if (msk && msk[pos]) continue;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            491,
+            491
+          ],
+          "snippet": "int maskwin = 14;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            492,
+            492
+          ],
+          "snippet": "double maskent = 1.05;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1333,
+            1333
+          ],
+          "snippet": "mask_lowcomplexity(&QS.red[QS.off[i]], (int)QS.len[i], &QS.mask[QS.off[i]],"
+        }
+      ]
+    },
+    {
+      "id": "index",
+      "title": "Index query seed positions",
+      "detail": "Count database residues; select 16 spaced shapes using a 1e9 hit budget, then hash query seeds.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "database"
+      ],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            767,
+            767
+          ],
+          "snippet": "DB = map_file(path);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1337,
+            1337
+          ],
+          "snippet": "count_db(P.threads);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1349,
+            1349
+          ],
+          "snippet": "if (pairs * pow(p2, w) * P.nshapes <= P.hitbudget) break;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1353,
+            1353
+          ],
+          "snippet": "set_shapes(P.weight, P.nshapes);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1355,
+            1355
+          ],
+          "snippet": "build_index(QS, IX, 0.5, P.domask);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            315,
+            315
+          ],
+          "snippet": "uint64_t ent = ((uint64_t)fp << 32) | (uint64_t)(q.off[i] + pos);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            317,
+            317
+          ],
+          "snippet": "ix.tab[slot] = ent;"
+        }
+      ]
+    },
+    {
+      "id": "calibrate",
+      "title": "Fit the null score model",
+      "detail": "Fit Gumbel parameters from 6,000 shuffled-pair alignments; retain defaults if fitting fails.",
+      "methods": [
+        "statistics/extreme_value_parameters/empirical_null_fit"
+      ],
+      "condition": "If samples suffice",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            877,
+            877
+          ],
+          "snippet": "if (dbs.size() < 10) { CALIB_LC = 60; dbs.clear(); collect_db_samples(400, dbs); }"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            878,
+            878
+          ],
+          "snippet": "if (dbs.size() < 10) return;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            904,
+            904
+          ],
+          "snippet": "int raw = sw_u8(qp[i], dbs[j].data(), (int)dbs[j].size(), P.gapo, P.gape,"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            909,
+            909
+          ],
+          "snippet": "if (sc.size() < 200) return;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            916,
+            916
+          ],
+          "snippet": "double lam = 3.14159265358979 / (sd * sqrt(6.0));"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            925,
+            925
+          ],
+          "snippet": "K = exp(lam * u) / (m * m);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1394,
+            1394
+          ],
+          "snippet": "calibrate(getenv_int(\"SF_CALIBN\", 6000), verbose);"
+        }
+      ]
+    },
+    {
+      "id": "seed",
+      "title": "Match target seed fingerprints",
+      "detail": "Encode and mask each target; match shape-specific fingerprints to indexed query positions.",
+      "methods": [
+        "seeding/exact_words/spaced_seed"
+      ],
+      "condition": null,
+      "drops": "targets without seed matches",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            591,
+            591
+          ],
+          "snippet": "seq.push_back(AACODE[(unsigned char)c]);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            598,
+            598
+          ],
+          "snippet": "for (int i = 0; i < L; ++i) red[i] = RED[seq[i]];"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            602,
+            602
+          ],
+          "snippet": "mask_lowcomplexity(red.data(), L, msk.data(), P.maskwin, P.maskent);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            617,
+            617
+          ],
+          "snippet": "if (mp && mp[pos]) continue;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            625,
+            625
+          ],
+          "snippet": "uint64_t h = hash64(key ^ sseed);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            630,
+            630
+          ],
+          "snippet": "if ((uint32_t)(ent >> 32) == fp) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            634,
+            634
+          ],
+          "snippet": "hits.push_back(std::make_pair(qid, (int32_t)(qpos - pos)));"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            642,
+            642
+          ],
+          "snippet": "if (hits.empty()) continue;"
+        }
+      ]
+    },
+    {
+      "id": "ungapped",
+      "title": "Extend seeds without gaps",
+      "detail": "Prune nearby diagonals; extend both ways with X-drop 16, require score 28, then keep the best per pair.",
+      "methods": [
+        "prefilter/ungapped_filtering/ungapped_extension"
+      ],
+      "condition": null,
+      "drops": "pairs failing ungapped filters",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            654,
+            654
+          ],
+          "snippet": "if (qid == prevq && d - prevd <= 1) continue;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            662,
+            662
+          ],
+          "snippet": "score += SM[qr[qpos + i2]][seq[tpos + i2]];"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            664,
+            664
+          ],
+          "snippet": "else if (score < best - P.xdrop) break;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            670,
+            670
+          ],
+          "snippet": "score += SM[qr[qpos - i2]][seq[tpos - i2]];"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            672,
+            672
+          ],
+          "snippet": "else if (score < best - P.xdrop) break;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            677,
+            677
+          ],
+          "snippet": "if (tot >= P.ungapped_min) cands.push_back({qid, d, tot, qpos});"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            686,
+            686
+          ],
+          "snippet": "if (i && cands[i].qid == cands[i - 1].qid) continue;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            698,
+            698
+          ],
+          "snippet": "double best_b = KA_LAMBDA * (cands[i].ung + P.ungslack) / M_LN2"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            700,
+            700
+          ],
+          "snippet": "if (best_b <= (double)th) continue;"
+        }
+      ]
+    },
+    {
+      "id": "align",
+      "title": "Align candidate pairs",
+      "detail": "Full Smith–Waterman scoring: BLOSUM45, gap cost 13 + 2(k−1); retry byte saturation at 16 bits.",
+      "methods": [
+        "gapped_alignment/matrix_dp/full_matrix_dp",
+        "scoring_system/substitution_scoring/matrix_with_affine_gaps"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            368,
+            368
+          ],
+          "snippet": "vH = _mm_adds_epu8(vH, _mm_loadu_si128((const __m128i*)(vPb + i * 16)));"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            375,
+            375
+          ],
+          "snippet": "__m128i vT = _mm_subs_epu8(vH, vGapO);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            377,
+            377
+          ],
+          "snippet": "vE = _mm_max_epu8(vE, vT);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            494,
+            494
+          ],
+          "snippet": "int gapo = 13, gape = 2;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            706,
+            706
+          ],
+          "snippet": "int raw = sw_u8(pr, seq.data(), L, P.gapo, P.gape, &sat,"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            708,
+            708
+          ],
+          "snippet": "if (sat) raw = sw_i16(&QS.res[QS.off[qid]], (int)QS.len[qid],"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1313,
+            1313
+          ],
+          "snippet": "memcpy(SM, B45, sizeof(SM));"
+        }
+      ]
+    },
+    {
+      "id": "retain",
+      "title": "Adjust lengths and retain hits",
+      "detail": "Use effective lengths to rank scores and compute E-values; retain up to 4,000 hits per query at E ≤ 1,000.",
+      "methods": [
+        "statistics/finite_size_correction/effective_length_correction"
+      ],
+      "condition": null,
+      "drops": "hits above cutoff or below top-k",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            817,
+            817
+          ],
+          "snippet": "double v = a * log(K * m * n) + b;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            728,
+            728
+          ],
+          "snippet": "int ell = length_adjustment((double)QS.len[qid], (double)L, 1.0);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            731,
+            731
+          ],
+          "snippet": "double R = KA_LAMBDA * sc / M_LN2 - log2(m * n);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            733,
+            733
+          ],
+          "snippet": "ev = DB_NSEQ * KA_K * pow(2.0, -R);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            738,
+            738
+          ],
+          "snippet": "if (ev > EVCUT1) continue;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            743,
+            743
+          ],
+          "snippet": "if ((int)t.h.size() < P.topk) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            750,
+            750
+          ],
+          "snippet": "} else if ((float)b > t.h.front().bits) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1408,
+            1408
+          ],
+          "snippet": "EVCUT1 = P.profile ? std::max(P.evalue1, P.evalue) : P.evalue;"
+        }
+      ]
+    },
+    {
+      "id": "profile",
+      "title": "Build a position score matrix",
+      "detail": "Use query plus up to 39 hits at E ≤ 0.01; weight residue counts and add pseudocounts of weight 30.",
+      "methods": [
+        "scoring_system/profile_scoring/position_specific_score_matrix"
+      ],
+      "condition": "If hits remain",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1204,
+            1204
+          ],
+          "snippet": "if (h.empty()) continue;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1207,
+            1207
+          ],
+          "snippet": "if (!build_pssm((uint32_t)qi, h, W, P.prof_incl, P.prof_max, P.prof_beta))"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1042,
+            1042
+          ],
+          "snippet": "for (size_t k = 0; k < hits.size() && (int)W.aln.size() < maxseq; ++k) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1044,
+            1044
+          ],
+          "snippet": "if (ev > incl_e) break;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1049,
+            1049
+          ],
+          "snippet": "if (W.qcol.size() < 10) continue;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1081,
+            1081
+          ],
+          "snippet": "w += 1.0 / ((double)ndist[i] * (double)cc[i][r[k]]);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1135,
+            1135
+          ],
+          "snippet": "double Q = (alpha * f[a] + beta * g[a]) / den;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1137,
+            1137
+          ],
+          "snippet": "raw[(size_t)i * 20 + a] = log(Q / BGF_ORD[a]) / LAMBDA_U;"
+        }
+      ]
+    },
+    {
+      "id": "profile_null",
+      "title": "Refit the profile null model",
+      "detail": "Score up to 300 shuffled samples; fit Gumbel parameters or keep the initial calibration.",
+      "methods": [],
+      "condition": "If usable profile and ≥20 samples",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1214,
+            1214
+          ],
+          "snippet": "if (P.prof_calib && CAL_POOL.size() >= 20) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1216,
+            1216
+          ],
+          "snippet": "if (ns > P.prof_calibn) ns = P.prof_calibn;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1220,
+            1220
+          ],
+          "snippet": "int rs = sw_u8(pr, CAL_POOL[k].data(), (int)CAL_POOL[k].size(),"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1225,
+            1225
+          ],
+          "snippet": "if (cnt >= 20) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1229,
+            1229
+          ],
+          "snippet": "double lp = 3.14159265358979 / (sd * sqrt(6.0));"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1236,
+            1236
+          ],
+          "snippet": "if (kk > 1e-8 && kk < 10) { lamq = lp; Kq = kk; }"
+        }
+      ]
+    },
+    {
+      "id": "rescore",
+      "title": "Rescore retained targets",
+      "detail": "Align retained targets with the profile, cap saturated scores at 250, adjust lengths and rerank.",
+      "methods": [
+        "search_strategy/pass_structure/iterative_profile_search"
+      ],
+      "condition": "If a profile is usable",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1169,
+            1169
+          ],
+          "snippet": "return nseq > 1;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1206,
+            1206
+          ],
+          "snippet": "for (int iter = 0; iter < P.prof_iter; ++iter) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1207,
+            1207
+          ],
+          "snippet": "if (!build_pssm((uint32_t)qi, h, W, P.prof_incl, P.prof_max, P.prof_beta))"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1247,
+            1247
+          ],
+          "snippet": "read_record(h[k].off, tseq);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1251,
+            1251
+          ],
+          "snippet": "int raw = sw_u8(pr, tseq.data(), L, P.gapo, P.gape, &sat,"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1253,
+            1253
+          ],
+          "snippet": "if (sat) raw = 250;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1254,
+            1254
+          ],
+          "snippet": "int ell = length_adj((double)ql, (double)L, 1.0, lamq, Kq);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1262,
+            1262
+          ],
+          "snippet": "std::sort(newh.begin(), newh.end(), [](const Hit& a, const Hit& b) { return a.bits > b.bits; });"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1259,
+            1259
+          ],
+          "snippet": "newh.push_back({h[k].off, (float)b});"
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Filter and write ranked hits",
+      "detail": "Write query, target, E-value and normalized score in descending score order; require E ≤ 10.",
+      "methods": [],
+      "condition": null,
+      "drops": "hits with E-value above 10",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            488,
+            488
+          ],
+          "snippet": "double evalue = 10.0;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1444,
+            1444
+          ],
+          "snippet": "std::sort(h.begin(), h.end(), [](const Hit& a, const Hit& b) { return a.bits > b.bits; });"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1452,
+            1452
+          ],
+          "snippet": "? DB_NSEQ * kk * pow(2.0, -((double)h[k].bits - l2c))"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1454,
+            1454
+          ],
+          "snippet": "if (ev > P.evalue) break;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1455,
+            1455
+          ],
+          "snippet": "buf += QS.name[i];"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1457,
+            1457
+          ],
+          "snippet": "buf.append(p, e - p);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1459,
+            1459
+          ],
+          "snippet": "snprintf(num, sizeof num, \"%.3g\\t%.1f\\n\", ev, (double)h[k].bits);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1464,
+            1464
+          ],
+          "snippet": "if (!buf.empty()) fwrite(buf.data(), 1, buf.size(), out);"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "encode"
+    ],
+    [
+      "mask"
+    ],
+    [
+      "index"
+    ],
+    [
+      "calibrate"
+    ],
+    [
+      "seed"
+    ],
+    [
+      "ungapped"
+    ],
+    [
+      "align"
+    ],
+    [
+      "retain"
+    ],
+    [
+      "profile"
+    ],
+    [
+      "profile_null"
+    ],
+    [
+      "rescore"
+    ],
+    [
+      "report"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 8,
+      "last_row": 10,
+      "label": "Up to two profile rounds per query"
+    }
+  ],
+  "bypass": []
+}
